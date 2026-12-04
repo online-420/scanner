@@ -69,6 +69,10 @@
 
   <div class="card">
     <b>Barcode Scanner</b>
+    <label>Pilih Kamera</label>
+<select id="cameraSelect" onchange="gantiKamera()">
+  <option>Otomatis (tap MULAI SCAN dulu)</option>
+</select>
     <video id="video" playsinline muted></video>
     <button class="primary" onclick="startScanner()">MULAI SCAN</button>
     <button class="stop" onclick="stopScanner()">STOP SCAN</button>
@@ -180,27 +184,122 @@ function closePopup() {
     return json.data;
   }
 
-  async function startScanner() {
-    if (controls) return;
-    unlockAudio();
+  // Target zoom (kalau HP mendukung). Ubah angkanya kalau mau, misal 1.5 atau 3
+const ZOOM_TARGET = 2;
+
+function getSavedCamera() {
+  try { return localStorage.getItem('cameraId') || ''; } catch (e) { return ''; }
+}
+
+// Coba nyalakan autofokus terus-menerus + zoom. Kalau HP tidak mendukung, dilewati tanpa error.
+async function optimizeCamera() {
+  const normal = 'Arahkan kamera ke barcode.';
+  try {
+    const stream = document.getElementById('video').srcObject;
+    const track = stream && stream.getVideoTracks()[0];
+    if (!track || !track.getCapabilities) return normal;
+
+    const caps = track.getCapabilities();
+    const adv = {};
+    const notes = [];
+
+    if (caps.focusMode && caps.focusMode.includes('continuous')) {
+      adv.focusMode = 'continuous';
+      notes.push('autofokus aktif');
+    }
+    if (caps.zoom) {
+      const z = Math.min(Math.max(ZOOM_TARGET, caps.zoom.min), caps.zoom.max);
+      adv.zoom = Math.round(z * 10) / 10;
+      notes.push('zoom ' + adv.zoom + 'x');
+    }
+
+    if (!Object.keys(adv).length) return normal + ' (HP tidak mendukung zoom/autofokus otomatis)';
+    await track.applyConstraints({ advanced: [adv] });
+    return normal + ' (' + notes.join(', ') + ')';
+  } catch (e) {
+    return normal;
+  }
+}
+
+// Isi dropdown dengan daftar kamera di HP
+async function loadCameras() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cams = devices.filter(d => d.kind === 'videoinput');
+    const select = document.getElementById('cameraSelect');
+
+    const stream = document.getElementById('video').srcObject;
+    const track = stream && stream.getVideoTracks()[0];
+    const activeId = track && track.getSettings ? track.getSettings().deviceId : '';
+
+    select.innerHTML = '';
+    cams.forEach((cam, i) => {
+      const opt = document.createElement('option');
+      opt.value = cam.deviceId;
+      opt.textContent = cam.label || ('Kamera ' + (i + 1));
+      if (cam.deviceId === activeId) opt.selected = true;
+      select.appendChild(opt);
+    });
+  } catch (e) {}
+}
+
+// Dipanggil saat dropdown diganti
+async function gantiKamera() {
+  const id = document.getElementById('cameraSelect').value;
+  try { localStorage.setItem('cameraId', id); } catch (e) {}
+  if (controls) { controls.stop(); controls = null; }
+  await startScanner();
+}
+
+async function startScanner() {
+  if (controls) return;
+  unlockAudio();
+
+  try {
+    if (!window.ZXingBrowser) throw new Error('Library scanner gagal dimuat.');
+
+    reader = new ZXingBrowser.BrowserMultiFormatReader();
+    showStatus('Meminta izin kamera...');
+
+    const onResult = (result) => {
+      if (!result || saving || popupOpen) return;
+      const code = result.getText();
+      const now = Date.now();
+      if (code === lastCode && now - lastCodeAt < 2500) return;
+      lastCode = code;
+      lastCodeAt = now;
+      sendScan(code);
+    };
+
+    const video = document.getElementById('video');
+    const savedId = getSavedCamera();
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+
     try {
-      if (!window.ZXingBrowser) throw new Error('Library scanner gagal dimuat.');
-
-      reader = new ZXingBrowser.BrowserMultiFormatReader();
-      showStatus('Meminta izin kamera...');
-
+      // Pakai kamera pilihan (kalau ada), kalau tidak pakai kamera belakang default
+      const videoConstraints = savedId
+        ? { ...size, deviceId: { exact: savedId } }
+        : { ...size, facingMode: 'environment' };
+      controls = await reader.decodeFromConstraints({ video: videoConstraints }, video, onResult);
+    } catch (e) {
+      if (!savedId) throw e;
+      // Kamera tersimpan sudah tidak ketemu, balik ke default
+      try { localStorage.removeItem('cameraId'); } catch (_) {}
       controls = await reader.decodeFromConstraints(
-        { video: { facingMode: 'environment' } },
-        document.getElementById('video'),
-        (result) => {
-          if (!result || saving || popupOpen) return;
-          const code = result.getText();
-          const now = Date.now();
-          if (code === lastCode && now - lastCodeAt < 2500) return;
-          lastCode = code;
-          lastCodeAt = now;
-          sendScan(code);
-        }
+        { video: { ...size, facingMode: 'environment' } }, video, onResult
+      );
+    }
+
+    const info = await optimizeCamera();
+    await loadCameras();
+    showStatus('Scanner aktif. ' + info);
+
+  } catch (error) {
+    controls = null;
+    showStatus('Gagal membuka kamera: ' + error.message);
+  }
+}
+        
       );
       showStatus('Scanner aktif. Arahkan kamera ke barcode.');
     } catch (error) {
