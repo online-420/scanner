@@ -30,6 +30,8 @@
     .popup .label { color: #168653; font-weight: bold; margin: 0 0 10px; }
     .popup .label.warn { color: #c77700; }
     .popup .resi { font-size: 20px; font-weight: bold; word-break: break-all; margin-bottom: 18px; }
+#searchResult { white-space: pre-line; }
+    
   </style>
 </head>
 
@@ -85,6 +87,13 @@
     <button class="primary" onclick="manualSave()">SIMPAN RESI</button>
   </div>
 
+<div class="card">
+    <b>Cari Resi</b>
+    <input id="searchInput" placeholder="Masukkan nomor resi" style="margin-top:12px" onkeydown="if(event.key==='Enter') cariResi()">
+    <button class="primary" onclick="cariResi()">CARI</button>
+    <div id="searchResult" class="status" style="display:none"></div>
+  </div>
+  
   <div class="card">
     <div class="muted">TOTAL PAKET HARI INI</div>
     <div class="total" id="total">0</div>
@@ -360,6 +369,44 @@
     sendScan(code);
   }
 
+// ---------- Cari resi ----------
+async function cariResi() {
+  const box = document.getElementById('searchResult');
+  const code = document.getElementById('searchInput').value.trim();
+
+  if (!code) return;
+  box.style.display = 'block';
+
+  if (!getPin()) {
+    box.textContent = 'Isi PIN akses dulu.';
+    return;
+  }
+
+  box.textContent = 'Mencari...';
+
+  try {
+    const r = await api({ action: 'search', pin: getPin(), tracking: code });
+
+    if (!r.count) {
+      box.textContent = '✗ BELUM TERCATAT';
+      return;
+    }
+
+    let teks = '✓ DITEMUKAN ' + r.count + ' resi';
+    if (r.count > r.results.length) teks += ' (tampil ' + r.results.length + ' terbaru)';
+
+    r.results.forEach(function (item) {
+      teks += '\n\n' + item.tracking +
+        '\n' + item.tanggal + ' ' + item.waktu +
+        '\n' + item.courier + ' | ' + item.operator;
+    });
+
+    box.textContent = teks;
+  } catch (error) {
+    box.textContent = 'Gagal mencari: ' + error.message;
+  }
+}
+  
   // ---------- Dashboard ----------
   async function refreshDashboard() {
     if (!getPin()) return;
