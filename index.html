@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Daily Shipment Scanner</title>
+  <title>4.20 Shipment Scanner</title>
   <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -17,7 +17,7 @@
     button { border: 0; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: bold; cursor: pointer; }
     .primary { width: 100%; background: #1769e0; color: white; margin-top: 12px; }
     .stop { width: 100%; background: #e8edf4; color: #25344b; margin-top: 8px; }
-    #video { width: 100%; border-radius: 12px; background: #111; margin-top: 12px; display: block; }
+    #video { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 12px; background: #111; margin-top: 12px; display: block; }
     .total { font-size: 38px; font-weight: bold; color: #168653; }
     .status { padding: 12px; border-radius: 10px; background: #eef3f9; margin-top: 12px; font-size: 14px; }
     .item { padding: 11px 0; border-bottom: 1px solid #edf0f4; font-size: 13px; }
@@ -48,14 +48,14 @@
 <div class="app">
 
   <div class="card">
-    <h2>Daily Shipment Scanner</h2>
+    <h2>4.20 Shipment Scanner</h2>
     <div class="muted">Sistem pencatatan pengiriman harian</div>
 
     <label>PIN Akses</label>
     <input id="pin" type="password" placeholder="Masukkan PIN" onchange="refreshDashboard()">
 
     <label>Nama Operator</label>
-    <input id="operator" placeholder="Contoh: Operator 1">
+    <input id="operator" placeholder="Contoh: Dede">
 
     <label>Pilih Ekspedisi</label>
     <select id="courier">
