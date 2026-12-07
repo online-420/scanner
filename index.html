@@ -351,7 +351,7 @@
       } else {
         showStatus('✓ Berhasil! ' + result.tracking + ' | ' + result.courier);
         showPopup(result.tracking, false);
-        refreshDashboard();
+        jadwalkanRefresh();
       }
     } catch (error) {
       showStatus('Gagal menyimpan: ' + error.message);
@@ -405,6 +405,12 @@ async function cariResi() {
   } catch (error) {
     box.textContent = 'Gagal mencari: ' + error.message;
   }
+}
+
+let refreshTimer = null;
+function jadwalkanRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refreshDashboard, 5000);
 }
   
   // ---------- Dashboard ----------
