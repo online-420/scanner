@@ -6,33 +6,49 @@
   <title>4.20 Shipment Scanner</title>
   <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
   <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 18px; font-family: Arial, sans-serif; background: #f3f5f8; color: #202b3c; }
-    .app { max-width: 520px; margin: auto; }
-    .card { background: white; padding: 18px; border-radius: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px #0000000a; }
-    h2 { margin: 0 0 6px; }
-    .muted { color: #738096; font-size: 13px; }
-    label { display: block; font-weight: bold; margin: 14px 0 7px; }
-    select, input { width: 100%; padding: 13px; border: 1px solid #d9e0e9; border-radius: 10px; font-size: 16px; background: white; }
-    button { border: 0; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: bold; cursor: pointer; }
-    .primary { width: 100%; background: #17a363; color: white; margin-top: 12px; }
-    .stop { width: 100%; background: #e8edf4; color: #25344b; margin-top: 8px; }
-    #video { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 12px; background: #111; margin-top: 12px; display: block; }
-    .total { font-size: 38px; font-weight: bold; color: #168653; }
-    .status { padding: 12px; border-radius: 10px; background: #eef3f9; margin-top: 12px; font-size: 14px; }
-    .item { padding: 11px 0; border-bottom: 1px solid #edf0f4; font-size: 13px; }
-    .item:last-child { border: 0; }
-    .row { display: flex; justify-content: space-between; gap: 10px; }
+  :root {
+    --bg: #f4f5f2; --card: #ffffff; --ink: #1c2420; --muted: #66706a; --line: #d9ddd7;
+    --accent: #1f6f5b; --accent-ink: #ffffff; --ok: #1f6f5b; --bad: #b3412e; --warn: #b36b00;
+    --shade: rgba(0,0,0,.5);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151a17; --card: #1f2622; --ink: #e8ece8; --muted: #98a39c; --line: #35403a;
+      --accent: #4fb596; --accent-ink: #0f1a15; --ok: #4fb596; --bad: #e5806d; --warn: #e0a24a;
+      --shade: rgba(0,0,0,.7);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  .app { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  .sub { margin: 0 0 16px; }
+  fieldset.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 0 0 16px; min-width: 0; }
+  legend { font-weight: 600; padding: 0 6px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  select, input { width: 100%; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 10px 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .primary { width: 100%; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; margin-top: 12px; }
+  .stop { width: 100%; margin-top: 8px; }
+  #video { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; background: #111; margin-top: 12px; display: block; }
+  .total { font-size: 38px; font-weight: 600; color: var(--ok); line-height: 1.2; }
+  .status { padding: 12px 14px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .item { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .item:last-child { border: 0; }
+  .row { display: flex; justify-content: space-between; gap: 10px; }
+  #searchResult { white-space: pre-line; color: var(--ink); }
 
-    .overlay { display: none; position: fixed; inset: 0; background: #000000aa; z-index: 999; align-items: center; justify-content: center; padding: 20px; }
-    .overlay.show { display: flex; }
-    .popup { background: white; border-radius: 16px; padding: 24px; width: 100%; max-width: 360px; text-align: center; }
-    .popup .label { color: #168653; font-weight: bold; margin: 0 0 10px; }
-    .popup .label.warn { color: #c77700; }
-    .popup .resi { font-size: 20px; font-weight: bold; word-break: break-all; margin-bottom: 18px; }
-#searchResult { white-space: pre-line; }
-    
-  </style>
+  .overlay { display: none; position: fixed; inset: 0; background: var(--shade); z-index: 999; align-items: center; justify-content: center; padding: 16px; }
+  .overlay.show { display: flex; }
+  .popup { background: var(--card); border-radius: 10px; padding: 24px; width: 100%; max-width: 360px; text-align: center; }
+  .popup .label { color: var(--ok); font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+  .popup .label.warn { color: var(--warn); }
+  .popup .resi { font-size: 20px; font-weight: 600; word-break: break-all; margin-bottom: 20px; }
+  .popup .primary { margin-top: 0; }
+</style>
 </head>
 
 <body>
@@ -47,17 +63,19 @@
 
 <div class="app">
 
-  <div class="card">
-    <h2>4.20 Shipment Scanner</h2>
-    <div class="muted">Sistem pencatatan pengiriman harian</div>
+  <h1>4.20 Shipment Scanner</h1>
+  <p class="muted sub">Sistem pencatatan pengiriman harian</p>
 
-    <label>PIN Akses</label>
+  <fieldset class="card">
+    <legend>Akses</legend>
+
+    <label for="pin">PIN Akses</label>
     <input id="pin" type="password" placeholder="Masukkan PIN" onchange="refreshDashboard()">
 
-    <label>Nama Operator</label>
+    <label for="operator">Nama Operator</label>
     <input id="operator" placeholder="Contoh: Dede">
 
-    <label>Pilih Ekspedisi</label>
+    <label for="courier">Pilih Ekspedisi</label>
     <select id="courier">
       <option>SPX</option>
       <option>J&amp;T</option>
@@ -67,12 +85,12 @@
       <option>GRAB Instant</option>
       <option>Lainnya</option>
     </select>
-  </div>
+  </fieldset>
 
-  <div class="card">
-    <b>Barcode Scanner</b>
+  <fieldset class="card">
+    <legend>Barcode Scanner</legend>
 
-    <label>Pilih Kamera</label>
+    <label for="cameraSelect">Pilih Kamera</label>
     <select id="cameraSelect" onchange="gantiKamera()">
       <option value="">Otomatis (tap MULAI SCAN dulu)</option>
     </select>
@@ -82,29 +100,29 @@
     <button class="stop" onclick="stopScanner()">STOP SCAN</button>
     <div id="status" class="status">Scanner belum aktif.</div>
 
-    <label>Input resi manual (opsional)</label>
+    <label for="manual">Input resi manual (opsional)</label>
     <input id="manual" placeholder="Masukkan nomor resi">
     <button class="primary" onclick="manualSave()">SIMPAN RESI</button>
-  </div>
+  </fieldset>
 
-<div class="card">
-    <b>Cari Resi</b>
-    <input id="searchInput" placeholder="Masukkan nomor resi" style="margin-top:12px" onkeydown="if(event.key==='Enter') cariResi()">
+  <fieldset class="card">
+    <legend>Cari Resi</legend>
+    <input id="searchInput" placeholder="Masukkan nomor resi" onkeydown="if(event.key==='Enter') cariResi()">
     <button class="primary" onclick="cariResi()">CARI</button>
     <div id="searchResult" class="status" style="display:none"></div>
-  </div>
-  
-  <div class="card">
-    <div class="muted">TOTAL PAKET HARI INI</div>
+  </fieldset>
+
+  <fieldset class="card">
+    <legend>Total Paket Hari Ini</legend>
     <div class="total" id="total">0</div>
     <div id="courierStats"></div>
-  </div>
+  </fieldset>
 
-  <div class="card">
-    <b>10 Scan Terakhir</b>
-    <div id="recent" class="muted" style="margin-top:12px">Isi PIN untuk memuat data.</div>
+  <fieldset class="card">
+    <legend>10 Scan Terakhir</legend>
+    <div id="recent" class="muted">Isi PIN untuk memuat data.</div>
     <button class="stop" onclick="refreshDashboard()">REFRESH DATA</button>
-  </div>
+  </fieldset>
 
 </div>
 
