@@ -99,12 +99,14 @@
     <button class="primary" onclick="startScanner()">MULAI SCAN</button>
     <button class="stop" onclick="stopScanner()">STOP SCAN</button>
     <div id="status" class="status">Scanner belum aktif.</div>
-
+  </fieldset>
+  
+  <fieldset class="card">
     <label for="manual">Input resi manual (opsional)</label>
     <input id="manual" placeholder="Masukkan nomor resi">
     <button class="primary" onclick="manualSave()">SIMPAN RESI</button>
   </fieldset>
-
+  
   <fieldset class="card">
     <legend>Cari Resi</legend>
     <input id="searchInput" placeholder="Masukkan nomor resi" onkeydown="if(event.key==='Enter') cariResi()">
