@@ -1,407 +1,480 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Input Freestuff 4.20</title>
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4.20 Shipment Scanner</title>
+  <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+  <style>
   :root {
     --bg: #f4f5f2; --card: #ffffff; --ink: #1c2420; --muted: #66706a; --line: #d9ddd7;
     --accent: #1f6f5b; --accent-ink: #ffffff; --ok: #1f6f5b; --bad: #b3412e; --warn: #b36b00;
-    --err-bg: #fbe9e5; --shade: rgba(0,0,0,.5);
+    --shade: rgba(0,0,0,.5);
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #151a17; --card: #1f2622; --ink: #e8ece8; --muted: #98a39c; --line: #35403a;
       --accent: #4fb596; --accent-ink: #0f1a15; --ok: #4fb596; --bad: #e5806d; --warn: #e0a24a;
-      --err-bg: #3a2420; --shade: rgba(0,0,0,.7);
+      --shade: rgba(0,0,0,.7);
     }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 110px; }
+  .app { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
   h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
-  .muted { color: var(--muted); font-size: 13px; }
   .sub { margin: 0 0 16px; }
-
   fieldset.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 0 0 16px; min-width: 0; }
-  fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   legend { font-weight: 600; padding: 0 6px; }
-
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .full { grid-column: 1 / -1; }
+  .muted { color: var(--muted); font-size: 13px; }
   label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
-  .grid label { margin: 0 0 4px; }
-  input, select { width: 100%; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  select, input { width: 100%; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
   input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .row-inline { display: flex; gap: 8px; }
-
   button { font: inherit; cursor: pointer; border-radius: 6px; padding: 10px 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-  button.link { border: 0; background: none; color: var(--bad); padding: 4px 8px; }
-  button.block { width: 100%; margin-top: 12px; }
   button:disabled { opacity: .6; cursor: wait; }
-
+  .primary { width: 100%; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; margin-top: 12px; }
+  .stop { width: 100%; margin-top: 8px; }
+  #video { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; background: #111; margin-top: 12px; display: block; }
+  .total { font-size: 38px; font-weight: 600; color: var(--ok); line-height: 1.2; }
   .status { padding: 12px 14px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); margin-top: 12px; font-size: 13px; color: var(--muted); }
-  #err { margin: 0 0 16px; padding: 12px 14px; border-radius: 6px; background: var(--err-bg); color: var(--bad); display: none; }
-
   .item { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
   .item:last-child { border: 0; }
+  .row { display: flex; justify-content: space-between; gap: 10px; }
+  #searchResult { white-space: pre-line; color: var(--ink); }
 
-  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px 16px; }
-  .bar-in { max-width: 720px; margin: 0 auto; display: flex; gap: 10px; justify-content: space-between; }
-  .bar .primary { flex: 1; }
-
-  .modal { position: fixed; inset: 0; background: var(--shade); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
-  .modal.open { display: flex; }
-  .box { background: var(--card); border-radius: 10px; padding: 24px; width: 100%; max-width: 360px; text-align: center; }
-  .box h2 { margin: 0 0 8px; font-size: 18px; color: var(--ok); }
-  .box h2.warn { color: var(--warn); }
-  .box p { margin: 0 0 20px; color: var(--muted); word-break: break-all; }
-  .box button { width: 100%; }
-
-  /* tambahan kecil khusus app ini */
-  .hint { font-size: 12px; margin-top: 4px; min-height: 16px; color: var(--muted); }
-  .hint.ok { color: var(--ok); } .hint.warn { color: var(--warn); }
-  #reader { width: 100%; margin-bottom: 16px; border-radius: 6px; overflow: hidden; }
-  #okText { white-space: pre-line; word-break: normal; text-align: left; }
-  .box.wide { max-width: 420px; }
-  .box.wide p { margin-bottom: 12px; word-break: normal; }
-
-  @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+  .overlay { display: none; position: fixed; inset: 0; background: var(--shade); z-index: 999; align-items: center; justify-content: center; padding: 16px; }
+  .overlay.show { display: flex; }
+  .popup { background: var(--card); border-radius: 10px; padding: 24px; width: 100%; max-width: 360px; text-align: center; }
+  .popup .label { color: var(--ok); font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+  .popup .label.warn { color: var(--warn); }
+  .popup .resi { font-size: 20px; font-weight: 600; word-break: break-all; margin-bottom: 20px; }
+  .popup .primary { margin-top: 0; }
 </style>
 </head>
-<body>
-<main>
-  <h1>Input Freestuff 4.20</h1>
-  <p class="muted sub">Catat barang freestuff ke Google Sheet</p>
 
-  <div id="err" role="alert"></div>
+<body>
+
+<div id="popup" class="overlay">
+  <div class="popup">
+    <div class="label" id="popupLabel">✓ Berhasil discan</div>
+    <div class="resi" id="popupResi"></div>
+    <button class="primary" onclick="closePopup()">OK</button>
+  </div>
+</div>
+
+<div class="app">
+
+  <h1>4.20 Shipment Scanner</h1>
+  <p class="muted sub">Sistem pencatatan pengiriman harian</p>
 
   <fieldset class="card">
     <legend>Akses</legend>
+
     <label for="pin">PIN Akses</label>
-    <div class="row-inline">
-      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN">
-      <button type="button" class="primary" id="unlockBtn">Buka</button>
-    </div>
-    <div class="status" id="status">Masukkan PIN untuk membuka form.</div>
+    <input id="pin" type="password" placeholder="Masukkan PIN" onchange="refreshDashboard()">
+
+    <label for="operator">Nama Operator</label>
+    <input id="operator" placeholder="Contoh: Dede">
+
+    <label for="courier">Pilih Ekspedisi</label>
+    <select id="courier">
+      <option>SPX</option>
+      <option>J&amp;T</option>
+      <option>JNE</option>
+      <option>AnterAja</option>
+      <option>SPX Instant</option>
+      <option>GRAB Instant</option>
+      <option>Lainnya</option>
+    </select>
   </fieldset>
 
-  <fieldset class="plain" id="app" disabled>
-    <fieldset class="card">
-      <legend>Penerima</legend>
-      <label for="nama">Nama</label>
-      <input id="nama" autocomplete="off" placeholder="Contoh: Mas Galang">
-    </fieldset>
+  <fieldset class="card">
+    <legend>Barcode Scanner</legend>
 
-    <fieldset class="card">
-      <legend>Barang</legend>
-      <div id="items"></div>
-      <button type="button" class="block" id="addBtn">+ Tambah Barang</button>
-    </fieldset>
+    <label for="cameraSelect">Pilih Kamera</label>
+    <select id="cameraSelect" onchange="gantiKamera()">
+      <option value="">Otomatis (tap MULAI SCAN dulu)</option>
+    </select>
+
+    <video id="video" playsinline muted></video>
+    <button class="primary" onclick="startScanner()">MULAI SCAN</button>
+    <button class="stop" onclick="stopScanner()">STOP SCAN</button>
+    <div id="status" class="status">Scanner belum aktif.</div>
   </fieldset>
-</main>
+  
+  <fieldset class="card">
+    <label for="manual">Input resi manual (opsional)</label>
+    <input id="manual" placeholder="Masukkan nomor resi">
+    <button class="primary" onclick="manualSave()">SIMPAN RESI</button>
+  </fieldset>
+  
+  <fieldset class="card">
+    <legend>Cari Resi</legend>
+    <input id="searchInput" placeholder="Masukkan nomor resi" onkeydown="if(event.key==='Enter') cariResi()">
+    <button class="primary" onclick="cariResi()">CARI</button>
+    <div id="searchResult" class="status" style="display:none"></div>
+  </fieldset>
 
-<div class="bar"><div class="bar-in">
-  <button type="button" id="reset">Kosongkan</button>
-  <button type="button" class="primary" id="save" disabled>Input Freestuff</button>
-</div></div>
+  <fieldset class="card">
+    <legend>Total Paket Hari Ini</legend>
+    <div class="total" id="total">0</div>
+    <div id="courierStats"></div>
+  </fieldset>
 
-<!-- Popup sukses -->
-<div class="modal" id="okModal" role="dialog" aria-modal="true" aria-labelledby="okTitle">
-  <div class="box">
-    <h2 id="okTitle">Freestuff Berhasil Diinput</h2>
-    <p id="okText"></p>
-    <button type="button" class="primary" id="okBtn">OK</button>
-  </div>
-</div>
+  <fieldset class="card">
+    <legend>10 Scan Terakhir</legend>
+    <div id="recent" class="muted">Isi PIN untuk memuat data.</div>
+    <button class="stop" onclick="refreshDashboard()">REFRESH DATA</button>
+  </fieldset>
 
-<!-- Popup kamera scanner -->
-<div class="modal" id="scanModal" role="dialog" aria-modal="true" aria-labelledby="scanTitle">
-  <div class="box wide">
-    <h2 id="scanTitle">Scan Barcode</h2>
-    <p>Arahkan kamera ke barcode SKU.</p>
-    <div style="text-align:left;margin-bottom:12px">
-      <label for="camSelect" style="margin-top:0">Pilih Kamera</label>
-      <select id="camSelect" disabled>
-        <option value="">Otomatis (kamera belakang)</option>
-      </select>
-      <div class="hint" id="camInfo"></div>
-    </div>
-    <div id="reader"></div>
-    <button type="button" id="scanClose">Batal</button>
-  </div>
 </div>
 
 <script>
-  // ====== ISI BARIS INI ======
-  const API_URL = ''; // URL web app Apps Script (/exec)
-  // ===========================
+  // ====== TEMPEL URL APPS SCRIPT (/exec) DI SINI ======
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzsYVLj5Jd2YPCaWSmIUfhA22F1V3QibWKgbgpITbMmbeQPxBwb8ULlXmrEjQqkFvkX/exec';
 
-  const $ = id => document.getElementById(id);
-  let MASTER = {};
-  let unlocked = false;
-  let scanner = null, scanTarget = null;
+  // Target zoom kamera (kalau HP mendukung). Ubah kalau perlu, misal 1.5 atau 3
+  const ZOOM_TARGET = 2;
 
-  function showErr(t) { const e = $('err'); e.textContent = t; e.style.display = 'block'; window.scrollTo({ top: 0, behavior: 'smooth' }); }
-  function clearErr() { $('err').style.display = 'none'; }
-  function openModal(title, text, warn) {
-    $('okTitle').textContent = title; $('okTitle').classList.toggle('warn', !!warn);
-    $('okText').textContent = text || ''; $('okModal').classList.add('open'); $('okBtn').focus();
-  }
-  function closeModal() { $('okModal').classList.remove('open'); }
+  let reader = null;
+  let controls = null;
+  let saving = false;
+  let popupOpen = false;
+  let lastCode = '';
+  let lastCodeAt = 0;
+  let audioCtx = null;
 
+  // ---------- Helper dasar ----------
+  function showStatus(msg) { document.getElementById('status').textContent = msg; }
+  function getPin() { return document.getElementById('pin').value; }
+  function getOperator() { return document.getElementById('operator').value.trim(); }
+
+  // Ingat nama operator walaupun halaman di-refresh
+  window.addEventListener('load', function () {
+    try {
+      const saved = localStorage.getItem('operator');
+      if (saved) document.getElementById('operator').value = saved;
+    } catch (e) {}
+    document.getElementById('operator').addEventListener('input', function () {
+      try { localStorage.setItem('operator', getOperator()); } catch (e) {}
+    });
+  });
+
+  // ---------- Kirim data ke Apps Script ----------
   async function api(payload) {
-    if (!API_URL) throw new Error('API_URL belum diisi di index.html.');
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
     });
-    const r = await res.json();
-    if (!r.ok) throw new Error(r.error || 'Terjadi kesalahan.');
-    return r;
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error);
+    return json.data;
   }
 
-  // ---------- PIN & load master SKU ----------
-  async function unlock() {
-    clearErr();
-    const pin = $('pin').value.trim();
-    if (!pin) { showErr('PIN wajib diisi.'); return; }
-    const btn = $('unlockBtn'); btn.disabled = true; btn.textContent = 'Memeriksa…';
+  // ---------- Suara ----------
+  function unlockAudio() {
     try {
-      const r = await api({ action: 'master', pin });
-      MASTER = r.master || {};
-      unlocked = true;
-      try { sessionStorage.setItem('fs_pin', pin); } catch (e) {}
-      $('app').disabled = false; $('save').disabled = false;
-      $('pin').disabled = true; btn.style.display = 'none';
-      $('status').textContent = 'Terbuka. ' + Object.keys(MASTER).length + ' SKU dimuat dari database.';
-      document.querySelectorAll('.item').forEach(lookup);
-      $('nama').focus();
-    } catch (e) {
-      try { sessionStorage.removeItem('fs_pin'); } catch (x) {}
-      showErr(e.message);
-    } finally {
-      btn.disabled = false; btn.textContent = 'Buka';
-    }
-  }
-  $('unlockBtn').onclick = unlock;
-  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
-
-  // ---------- Nama: auto kapital tiap awal kata ----------
-  const capStart = s => s.replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
-  const titleCase = s => capStart(s.toLowerCase());
-  $('nama').addEventListener('input', e => {
-    const el = e.target, pos = el.selectionStart;
-    el.value = capStart(el.value);
-    el.setSelectionRange(pos, pos);
-  });
-  $('nama').addEventListener('blur', e => { e.target.value = titleCase(e.target.value.replace(/\s+/g, ' ').trim()); });
-
-  // ---------- Baris barang ----------
-  function addItem(focus) {
-    const d = document.createElement('div');
-    d.className = 'item';
-    d.innerHTML =
-      '<div class="grid">' +
-        '<div class="full"><label>SKU (ketik / scan)</label>' +
-          '<div class="row-inline"><input class="sku" autocomplete="off" autocapitalize="characters" placeholder="Arahkan scanner ke barcode">' +
-          '<button type="button" class="cam">Kamera</button></div></div>' +
-        '<div class="full"><label>Barang</label>' +
-          '<input class="barang" autocomplete="off" placeholder="Otomatis dari SKU, atau isi manual">' +
-          '<div class="hint"></div></div>' +
-        '<div><label>Qty</label><input class="qty" type="number" min="1" value="1" inputmode="numeric"></div>' +
-        '<div style="align-self:end;text-align:right"><button type="button" class="link del">Hapus</button></div>' +
-      '</div>';
-    $('items').appendChild(d);
-    if (focus) d.querySelector('.sku').focus();
-  }
-
-  function lookup(item) {
-    const sku = item.querySelector('.sku').value.trim().toUpperCase();
-    const b = item.querySelector('.barang'), h = item.querySelector('.hint');
-    if (!sku) {
-      if (b.dataset.auto === '1') { b.value = ''; b.dataset.auto = '0'; }
-      h.textContent = ''; h.className = 'hint'; return;
-    }
-    if (MASTER[sku]) {
-      b.value = MASTER[sku]; b.dataset.auto = '1';
-      h.textContent = 'Ditemukan di database'; h.className = 'hint ok';
-    } else {
-      if (b.dataset.auto === '1') { b.value = ''; b.dataset.auto = '0'; }
-      h.textContent = unlocked ? 'SKU belum ada di database, isi nama barang manual' : '';
-      h.className = 'hint warn';
-    }
-  }
-
-  $('items').addEventListener('input', e => {
-    const item = e.target.closest('.item');
-    if (e.target.classList.contains('sku')) lookup(item);
-    if (e.target.classList.contains('barang')) e.target.dataset.auto = '0'; // diedit manual
-  });
-  // Scanner fisik mengetik SKU lalu Enter -> lanjut ke Qty
-  $('items').addEventListener('keydown', e => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const item = e.target.closest('.item');
-    if (e.target.classList.contains('sku')) {
-      lookup(item);
-      const target = item.querySelector(item.querySelector('.barang').value ? '.qty' : '.barang');
-      target.focus(); if (target.select) target.select();
-    }
-  });
-  $('items').addEventListener('click', e => {
-    const item = e.target.closest('.item');
-    if (e.target.classList.contains('del')) {
-      if ($('items').children.length > 1) item.remove(); else resetItems();
-    }
-    if (e.target.classList.contains('cam')) openScan(item);
-  });
-  $('addBtn').onclick = () => addItem(true);
-  function resetItems() { $('items').innerHTML = ''; addItem(false); }
-
-  // ---------- Scanner kamera ----------
-  const scanCfg = { fps: 10, qrbox: { width: 260, height: 140 } };
-  const getSavedCam = () => { try { return localStorage.getItem('fs_camera') || ''; } catch (e) { return ''; } };
-  const setSavedCam = id => { try { if (id) localStorage.setItem('fs_camera', id); else localStorage.removeItem('fs_camera'); } catch (e) {} };
-
-  function onScanOk(text) {
-    const it = scanTarget;
-    if (!it) return;
-    scanTarget = null;
-    closeScan();
-    it.querySelector('.sku').value = text.trim();
-    lookup(it);
-    const q = it.querySelector(it.querySelector('.barang').value ? '.qty' : '.barang');
-    q.focus(); if (q.select) q.select();
-  }
-
-  async function stopCamera() {
-    const s = scanner; scanner = null;
-    if (!s) return;
-    try { await s.stop(); } catch (e) {}
-    try { s.clear(); } catch (e) {}
-  }
-
-  async function startWith(constraint) {
-    const F = Html5QrcodeSupportedFormats;
-    const s = new Html5Qrcode('reader', {
-      formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.QR_CODE],
-      useBarCodeDetectorIfSupported: true, verbose: false
-    });
-    await s.start(constraint, scanCfg, onScanOk, () => {});
-    scanner = s;
-  }
-
-  // Pakai kamera pilihan tersimpan; kalau tidak ada / gagal -> otomatis (belakang)
-  async function startCamera() {
-    await stopCamera();
-    const saved = getSavedCam();
-    try {
-      await startWith(saved ? { deviceId: { exact: saved } } : { facingMode: 'environment' });
-    } catch (e) {
-      if (!saved) throw e;
-      setSavedCam('');
-      await startWith({ facingMode: 'environment' });
-    }
-    if (!$('scanModal').classList.contains('open')) { await stopCamera(); return; }
-    await loadCams();
-  }
-
-  async function loadCams() {
-    const sel = $('camSelect');
-    try {
-      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-      sel.innerHTML = '<option value="">Otomatis (kamera belakang)</option>';
-      devs.forEach((d, i) => {
-        const o = document.createElement('option');
-        o.value = d.deviceId; o.textContent = d.label || ('Kamera ' + (i + 1));
-        sel.appendChild(o);
-      });
-      const saved = getSavedCam();
-      sel.value = saved;
-      if (sel.value !== saved) sel.value = '';
-      let aktif = '';
-      try {
-        const id = scanner.getRunningTrackSettings().deviceId;
-        const d = devs.find(x => x.deviceId === id);
-        if (d && d.label) aktif = 'Aktif: ' + d.label + '. ';
-      } catch (e) {}
-      $('camInfo').textContent = aktif + 'Pilihan disimpan di HP ini.';
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
     } catch (e) {}
-    sel.disabled = false;
   }
 
-  function openScan(item) {
-    if (!window.Html5Qrcode) { showErr('Library scanner belum termuat. Cek koneksi internet.'); return; }
-    clearErr();
-    scanTarget = item;
-    $('camSelect').disabled = true;
-    $('scanModal').classList.add('open');
-    startCamera().catch(err => { closeScan(); showErr('Kamera tidak bisa dibuka: ' + (err && err.message ? err.message : err)); });
+  function beep(freq, start, duration, wave) {
+    const t = audioCtx.currentTime + start;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = wave;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.4, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + duration + 0.05);
   }
-  function closeScan() {
-    $('scanModal').classList.remove('open');
-    scanTarget = null;
-    stopCamera();
-  }
-  $('scanClose').onclick = closeScan;
-  $('camSelect').onchange = async () => {
-    const sel = $('camSelect');
-    setSavedCam(sel.value);   // '' = otomatis
-    sel.disabled = true;
-    try { await startCamera(); }
-    catch (err) { closeScan(); showErr('Kamera tidak bisa dibuka: ' + (err && err.message ? err.message : err)); }
-  };
 
-  // ---------- Kirim ----------
-  $('save').onclick = async () => {
-    clearErr();
-    const nama = titleCase($('nama').value.replace(/\s+/g, ' ').trim());
-    $('nama').value = nama;
-    if (!nama) { showErr('Nama wajib diisi.'); $('nama').focus(); return; }
-
-    const items = [];
-    for (const it of document.querySelectorAll('.item')) {
-      const sku = it.querySelector('.sku').value.trim().toUpperCase();
-      const barang = it.querySelector('.barang').value.trim();
-      const qty = Number(it.querySelector('.qty').value);
-      if (!sku && !barang) continue; // baris kosong diabaikan
-      if (!barang) { showErr('Nama barang kosong untuk SKU ' + sku + '. Isi manual.'); it.querySelector('.barang').focus(); return; }
-      if (!(qty > 0)) { showErr('Qty harus lebih dari 0.'); it.querySelector('.qty').focus(); return; }
-      items.push({ sku, barang, qty });
-    }
-    if (!items.length) { showErr('Tambahkan minimal 1 barang.'); return; }
-
-    const btn = $('save'); btn.disabled = true; btn.textContent = 'Menyimpan…';
+  function playSound(isDuplicate) {
     try {
-      const r = await api({ action: 'submit', pin: $('pin').value.trim(), nama, items });
-      const daftar = items.map(i => '* ' + i.barang + ' x ' + i.qty).join('\n');
-      openModal('Freestuff Berhasil Diinput', nama + '\n\n' + daftar);
-    } catch (e) {
-      showErr(e.message);
-    } finally {
-      btn.disabled = false; btn.textContent = 'Input Freestuff';
-    }
-  };
-
-  // OK -> tutup popup, kosongkan form, balik ke form
-  function resetForm() {
-    $('nama').value = ''; clearErr(); resetItems();
-    if (unlocked) $('nama').focus();
+      unlockAudio();
+      if (!audioCtx) return;
+      if (isDuplicate) {
+        beep(300, 0, 0.2, 'square');
+        beep(300, 0.28, 0.2, 'square');
+      } else {
+        beep(880, 0, 0.12, 'sine');
+        beep(1320, 0.13, 0.2, 'sine');
+      }
+    } catch (e) {}
   }
-  $('okBtn').onclick = () => { closeModal(); resetForm(); };
-  $('reset').onclick = resetForm;
 
-  // ---------- Init ----------
-  resetItems();
+  // ---------- Popup ----------
+  function showPopup(resi, isDuplicate) {
+    popupOpen = true;
+    playSound(isDuplicate);
+    const label = document.getElementById('popupLabel');
+    if (isDuplicate) {
+      label.textContent = '⚠ Resi sudah pernah discan!';
+      label.classList.add('warn');
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    } else {
+      label.textContent = '✓ Berhasil discan';
+      label.classList.remove('warn');
+      if (navigator.vibrate) navigator.vibrate(100);
+    }
+    document.getElementById('popupResi').textContent = resi;
+    document.getElementById('popup').classList.add('show');
+  }
+
+  function closePopup() {
+    document.getElementById('popup').classList.remove('show');
+    lastCodeAt = Date.now();
+    popupOpen = false;
+  }
+
+  // ---------- Kamera ----------
+  function getSavedCamera() {
+    try { return localStorage.getItem('cameraId') || ''; } catch (e) { return ''; }
+  }
+
+  async function optimizeCamera() {
+    const normal = 'Arahkan kamera ke barcode.';
+    try {
+      const stream = document.getElementById('video').srcObject;
+      const track = stream && stream.getVideoTracks()[0];
+      if (!track || !track.getCapabilities) return normal;
+
+      const caps = track.getCapabilities();
+      const adv = {};
+      const notes = [];
+
+      if (caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) {
+        adv.focusMode = 'continuous';
+        notes.push('autofokus aktif');
+      }
+      if (caps.zoom) {
+        const z = Math.min(Math.max(ZOOM_TARGET, caps.zoom.min), caps.zoom.max);
+        adv.zoom = Math.round(z * 10) / 10;
+        notes.push('zoom ' + adv.zoom + 'x');
+      }
+
+      if (!Object.keys(adv).length) return normal + ' (HP tidak mendukung zoom/autofokus otomatis)';
+      await track.applyConstraints({ advanced: [adv] });
+      return normal + ' (' + notes.join(', ') + ')';
+    } catch (e) {
+      return normal;
+    }
+  }
+
+  async function loadCameras() {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter(function (d) { return d.kind === 'videoinput'; });
+      const select = document.getElementById('cameraSelect');
+
+      const stream = document.getElementById('video').srcObject;
+      const track = stream && stream.getVideoTracks()[0];
+      const activeId = track && track.getSettings ? track.getSettings().deviceId : '';
+
+      select.innerHTML = '';
+      cams.forEach(function (cam, i) {
+        const opt = document.createElement('option');
+        opt.value = cam.deviceId;
+        opt.textContent = cam.label || ('Kamera ' + (i + 1));
+        if (cam.deviceId === activeId) opt.selected = true;
+        select.appendChild(opt);
+      });
+    } catch (e) {}
+  }
+
+  async function gantiKamera() {
+    const id = document.getElementById('cameraSelect').value;
+    if (!id) return;
+    try { localStorage.setItem('cameraId', id); } catch (e) {}
+    if (controls) { controls.stop(); controls = null; }
+    await startScanner();
+  }
+
+  async function startScanner() {
+    if (controls) return;
+    unlockAudio();
+
+    try {
+      if (!window.ZXingBrowser) throw new Error('Library scanner gagal dimuat.');
+
+      reader = new ZXingBrowser.BrowserMultiFormatReader();
+      showStatus('Meminta izin kamera...');
+
+      const onResult = function (result) {
+        if (!result || saving || popupOpen) return;
+        const code = result.getText();
+        const now = Date.now();
+        if (code === lastCode && now - lastCodeAt < 2500) return;
+        lastCode = code;
+        lastCodeAt = now;
+        sendScan(code);
+      };
+
+      const video = document.getElementById('video');
+      const savedId = getSavedCamera();
+      const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+
+      try {
+        const vc = savedId
+          ? Object.assign({}, size, { deviceId: { exact: savedId } })
+          : Object.assign({}, size, { facingMode: 'environment' });
+        controls = await reader.decodeFromConstraints({ video: vc }, video, onResult);
+      } catch (e) {
+        if (!savedId) throw e;
+        try { localStorage.removeItem('cameraId'); } catch (_) {}
+        controls = await reader.decodeFromConstraints(
+          { video: Object.assign({}, size, { facingMode: 'environment' }) }, video, onResult
+        );
+      }
+
+      const info = await optimizeCamera();
+      await loadCameras();
+      showStatus('Scanner aktif. ' + info);
+
+    } catch (error) {
+      controls = null;
+      showStatus('Gagal membuka kamera: ' + error.message);
+    }
+  }
+
+  function stopScanner() {
+    if (controls) { controls.stop(); controls = null; }
+    showStatus('Scanner dihentikan.');
+  }
+
+  // ---------- Simpan resi ----------
+  async function sendScan(code) {
+    if (saving) return;
+    if (!getPin()) { showStatus('Isi PIN akses dulu.'); return; }
+    if (!getOperator()) { showStatus('Isi nama operator dulu.'); return; }
+
+    saving = true;
+    showStatus('Menyimpan resi ' + code + '...');
+
+    try {
+      const result = await api({
+        action: 'save',
+        pin: getPin(),
+        tracking: code,
+        courier: document.getElementById('courier').value,
+        operator: getOperator()
+      });
+
+      if (result.duplicate) {
+        showStatus('⚠ ' + result.message);
+        showPopup(code, true);
+      } else {
+        showStatus('✓ Berhasil! ' + result.tracking + ' | ' + result.courier);
+        showPopup(result.tracking, false);
+        jadwalkanRefresh();
+      }
+    } catch (error) {
+      showStatus('Gagal menyimpan: ' + error.message);
+    } finally {
+      saving = false;
+    }
+  }
+
+  function manualSave() {
+    unlockAudio();
+    const input = document.getElementById('manual');
+    const code = input.value.trim();
+    if (!code) return;
+    input.value = '';
+    sendScan(code);
+  }
+
+// ---------- Cari resi ----------
+async function cariResi() {
+  const box = document.getElementById('searchResult');
+  const code = document.getElementById('searchInput').value.trim();
+
+  if (!code) return;
+  box.style.display = 'block';
+
+  if (!getPin()) {
+    box.textContent = 'Isi PIN akses dulu.';
+    return;
+  }
+
+  box.textContent = 'Mencari...';
+
   try {
-    const saved = sessionStorage.getItem('fs_pin');
-    if (saved) { $('pin').value = saved; unlock(); }
-  } catch (e) {}
+    const r = await api({ action: 'search', pin: getPin(), tracking: code });
+
+    if (!r.count) {
+      box.textContent = '✗ BELUM TERCATAT';
+      return;
+    }
+
+    let teks = '✓ DITEMUKAN ' + r.count + ' resi';
+    if (r.count > r.results.length) teks += ' (tampil ' + r.results.length + ' terbaru)';
+
+    r.results.forEach(function (item) {
+      teks += '\n\n' + item.tracking +
+        '\n' + item.tanggal + ' ' + item.waktu +
+        '\n' + item.courier + ' | ' + item.operator;
+    });
+
+    box.textContent = teks;
+  } catch (error) {
+    box.textContent = 'Gagal mencari: ' + error.message;
+  }
+}
+
+let refreshTimer = null;
+function jadwalkanRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refreshDashboard, 5000);
+}
+  
+  // ---------- Dashboard ----------
+  async function refreshDashboard() {
+    if (!getPin()) return;
+
+    try {
+      const data = await api({ action: 'dashboard', pin: getPin() });
+
+      document.getElementById('total').textContent = data.total;
+
+      const stats = document.getElementById('courierStats');
+      stats.innerHTML = '';
+      Object.entries(data.couriers).forEach(function (entry) {
+        const line = document.createElement('div');
+        line.className = 'row item';
+        const c = document.createElement('span');
+        c.textContent = entry[0];
+        const t = document.createElement('b');
+        t.textContent = entry[1];
+        line.append(c, t);
+        stats.appendChild(line);
+      });
+
+      const recent = document.getElementById('recent');
+      recent.innerHTML = '';
+      if (!data.recent.length) recent.textContent = 'Belum ada scan hari ini.';
+
+      data.recent.forEach(function (item) {
+        const line = document.createElement('div');
+        line.className = 'item';
+        const title = document.createElement('b');
+        title.textContent = item.tracking;
+        const detail = document.createElement('div');
+        detail.className = 'muted';
+        detail.textContent = item.time + ' | ' + item.courier + ' | ' + item.operator;
+        line.append(title, detail);
+        recent.appendChild(line);
+      });
+    } catch (error) {
+      showStatus('Gagal memuat dashboard: ' + error.message);
+    }
+  }
 </script>
+
 </body>
 </html>
